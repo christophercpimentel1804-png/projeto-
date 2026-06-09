@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>RUSH — Dashboard Financeiro</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --r: #E8390E;
+    --r2: #FF6B35;
+    --g: #27AE60;
+    --y: #F39C12;
+    --bg: #0D0D0D;
+    --bg1: #161616;
+    --bg2: #1E1E1E;
+    --bg3: #252525;
+    --line: #2A2A2A;
+    --tx: #F0F0F0;
+    --tx2: #888;
+    --tx3: #555;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html{scroll-behavior:smooth}
+  body{background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;min-height:100vh;overflow-x:hidden}
+
+  /* NAV */
+  .nav{position:sticky;top:0;z-index:100;background:rgba(13,13,13,.95);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding:0 16px}
+  .nav-inner{max-width:1200px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;height:56px;gap:12px}
+  .brand{display:flex;align-items:center;gap:10px;flex-shrink:0}
+  .brand-logo{font-size:20px;font-weight:800;color:var(--r);letter-spacing:3px}
+  .brand-sub{font-size:10px;color:var(--tx3);letter-spacing:1px;text-transform:uppercase;line-height:1.3}
+  .tabs{display:flex;gap:2px;background:var(--bg2);padding:4px;border-radius:10px;overflow-x:auto;-ms-overflow-style:none;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{padding:7px 14px;border-radius:7px;font-size:12px;font-weight:500;cursor:pointer;color:var(--tx2);border:none;background:transparent;white-space:nowrap;transition:all .2s;letter-spacing:.3px}
+  .tab.on{background:var(--r);color:#fff}
+  .tab:hover:not(.on){color:var(--tx);background:var(--bg3)}
+
+  /* MAIN */
+  .main{max-width:1200px;margin:0 auto;padding:20px 16px 40px}
+
+  /* KPI STRIP */
+  .kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:20px}
+  @media(min-width:640px){.kpis{grid-template-columns:repeat(4,1fr)}}
+  .kpi{background:var(--bg1);border:1px solid var(--line);border-radius:12px;padding:14px 16px;position:relative;overflow:hidden;cursor:default}
+  .kpi::before{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--accent,var(--r))}
+  .kpi-label{font-size:10px;color:var(--tx3);text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px}
+  .kpi-val{font-size:clamp(16px,3.5vw,22px);font-weight:700;color:var(--accent,var(--r));line-height:1.1}
+  .kpi-hint{font-size:10px;color:var(--tx3);margin-top:4px;line-height:1.4}
+
+  /* PANEL */
+  .panel{display:none;animation:fadeIn .25s ease}
+  .panel.on{display:block}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  /* SECTION HEADING */
+  .sec{font-size:10px;font-weight:600;color:var(--r);text-transform:uppercase;letter-spacing:1.2px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+  .sec::after{content:'';flex:1;height:1px;background:var(--line)}
+
+  /* CARD */
+  .card{background:var(--bg1);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+
+  /* GRID */
+  .g2{display:grid;grid-template-columns:1fr;gap:16px;margin-bottom:16px}
+  @media(min-width:640px){.g2{grid-template-columns:1fr 1fr}}
+  .g3{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+  @media(min-width:640px){.g3{grid-template-columns:repeat(4,1fr)}}
+
+  /* CHART WRAPPER */
+  .ch{position:relative;width:100%}
+
+  /* LEGEND */
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:10px}
+  .leg{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--tx2)}
+  .leg-dot{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+
+  /* BAR ROWS */
+  .bar-row{display:flex;align-items:center;gap:8px;margin-bottom:9px}
+  .bar-lbl{font-size:11px;color:var(--tx2);width:110px;flex-shrink:0;text-align:right;line-height:1.3}
+  @media(max-width:480px){.bar-lbl{width:80px;font-size:10px}}
+  .bar-track{flex:1;background:var(--bg3);border-radius:4px;height:22px;overflow:hidden}
+  .bar-fill{height:100%;border-radius:4px;display:flex;align-items:center;padding-left:8px;transition:width .8s cubic-bezier(.4,0,.2,1)}
+  .bar-fill span{font-size:10px;font-weight:600;color:#fff;white-space:nowrap}
+  .bar-pct{font-size:10px;color:var(--tx3);width:30px;text-align:right;flex-shrink:0}
+
+  /* TABLE */
+  .tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:8px;border:1px solid var(--line)}
+  table{width:100%;border-collapse:collapse;font-size:12px;min-width:500px}
+  th{background:var(--bg2);color:var(--r);font-size:10px;text-transform:uppercase;letter-spacing:.7px;padding:9px 10px;text-align:left;white-space:nowrap;font-weight:600;border-bottom:1px solid var(--line)}
+  td{padding:8px 10px;border-bottom:1px solid rgba(42,42,42,.7);color:#ccc;white-space:nowrap}
+  tr:last-child td{border-bottom:none}
+  tr:nth-child(even) td{background:rgba(255,255,255,.015)}
+  .num{text-align:right}
+  .badge{display:inline-block;padding:2px 7px;border-radius:4px;font-size:10px;font-weight:600}
+  .b-r{background:rgba(232,57,14,.15);color:#E8390E}
+  .b-g{background:rgba(39,174,96,.15);color:#27AE60}
+  .b-y{background:rgba(243,156,18,.15);color:#F39C12}
+
+  /* PE CARDS */
+  .pe-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+  .pe-card{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:12px;text-align:center}
+  .pe-prod{font-size:10px;color:var(--tx3);margin-bottom:4px;text-transform:uppercase;letter-spacing:.6px}
+  .pe-num{font-size:26px;font-weight:800;line-height:1}
+  .pe-sub{font-size:10px;color:var(--tx3);margin-top:3px}
+  .pe-rec{font-size:12px;font-weight:600;margin-top:5px}
+
+  /* PAYBACK */
+  .pb-row{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  .pb-m{font-size:10px;color:var(--tx3);width:42px;flex-shrink:0}
+  .pb-track{flex:1;background:var(--bg3);border-radius:3px;height:16px;overflow:hidden}
+  .pb-fill{height:100%;border-radius:3px;display:flex;align-items:center;justify-content:flex-end;padding-right:6px;transition:width 1s cubic-bezier(.4,0,.2,1)}
+  .pb-fill span{font-size:9px;font-weight:700;color:#fff}
+  .pb-val{font-size:10px;width:58px;text-align:right;flex-shrink:0}
+  .alert-box{display:flex;align-items:center;gap:10px;padding:10px 14px;background:rgba(39,174,96,.08);border:1px solid rgba(39,174,96,.25);border-radius:8px;margin-top:12px}
+  .alert-box .ico{font-size:20px;color:var(--g);flex-shrink:0}
+  .alert-ttl{font-size:12px;font-weight:600;color:var(--g)}
+  .alert-sub{font-size:10px;color:rgba(39,174,96,.6);margin-top:1px}
+
+  /* FILTER CHIPS */
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+  .chip{padding:5px 12px;border-radius:20px;font-size:11px;cursor:pointer;color:var(--tx2);border:1px solid var(--line);background:transparent;transition:all .2s;font-weight:500}
+  .chip.on{background:var(--r);color:#fff;border-color:var(--r)}
+  .chip:hover:not(.on){border-color:var(--r2);color:var(--r2)}
+
+  /* STAT ROW */
+  .stat-row{display:flex;justify-content:space-around;padding:14px 0;border-top:1px solid var(--line);margin-top:8px}
+  .stat-item{text-align:center}
+  .stat-val{font-size:18px;font-weight:700;color:var(--r)}
+  .stat-lbl{font-size:10px;color:var(--tx3);margin-top:2px;text-transform:uppercase;letter-spacing:.6px}
+
+  /* SCROLL HINT on mobile */
+  .scroll-hint{display:none;font-size:10px;color:var(--tx3);text-align:right;margin-bottom:4px}
+  @media(max-width:640px){.scroll-hint{display:block}}
+
+  /* FOOTER */
+  .footer{text-align:center;padding:20px 16px;border-top:1px solid var(--line);margin-top:10px}
+  .footer p{font-size:10px;color:var(--tx3);letter-spacing:.5px}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-inner">
+    <div class="brand">
+      <div>
+        <div class="brand-logo">RUSH</div>
+        <div class="brand-sub">Dashboard Financeiro</div>
+      </div>
+    </div>
+    <div class="tabs" id="tabs">
+      <button class="tab on" onclick="show('overview',this)">Visão Geral</button>
+      <button class="tab" onclick="show('custos',this)">Custos</button>
+      <button class="tab" onclick="show('produtos',this)">Produtos</button>
+      <button class="tab" onclick="show('projecao',this)">Projeção 5 Anos</button>
+    </div>
+  </div>
+</nav>
+
+<div class="main">
+
+  <!-- KPIs -->
+  <div class="kpis" id="kpis">
+    <div class="kpi" style="--accent:var(--r)">
+      <div class="kpi-label">Investimento Total</div>
+      <div class="kpi-val">R$ 500K</div>
+      <div class="kpi-hint">Capital social integralizado</div>
+    </div>
+    <div class="kpi" style="--accent:var(--r2)">
+      <div class="kpi-label">Custo Mensal Total</div>
+      <div class="kpi-val">R$ 17.600</div>
+      <div class="kpi-hint">Fixos + Pessoal</div>
+    </div>
+    <div class="kpi" style="--accent:var(--g)">
+      <div class="kpi-label">Receita Bruta Anual</div>
+      <div class="kpi-val">R$ 960K</div>
+      <div class="kpi-hint">Lucro líquido R$ 508.800</div>
+    </div>
+    <div class="kpi" style="--accent:var(--y)">
+      <div class="kpi-label">Payback Estimado</div>
+      <div class="kpi-val">~12 meses</div>
+      <div class="kpi-hint">Retorno sobre R$500K</div>
+    </div>
+  </div>
+
+  <!-- PANEL: OVERVIEW -->
+  <div class="panel on" id="panel-overview">
+    <div class="g2">
+      <div class="card">
+        <div class="sec">Composição dos gastos mensais</div>
+        <div id="bars-wrap"></div>
+        <div class="stat-row">
+          <div class="stat-item"><div class="stat-val">R$7.900</div><div class="stat-lbl">Custos fixos</div></div>
+          <div class="stat-item"><div class="stat-val">R$9.700</div><div class="stat-lbl">Pessoal</div></div>
+          <div class="stat-item"><div class="stat-val" style="color:var(--r2)">R$17.600</div><div class="stat-lbl">Total/mês</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="sec">Recuperação do investimento (payback)</div>
+        <div id="pb-wrap"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="sec">Evolução financeira — Receita · Lucro · Custos</div>
+      <div class="legend">
+        <span class="leg"><span class="leg-dot" style="background:#E8390E"></span>Receita Líquida</span>
+        <span class="leg"><span class="leg-dot" style="background:#27AE60"></span>Lucro Líquido</span>
+        <span class="leg"><span class="leg-dot" style="background:#444;border:1px dashed #666"></span>Custos Totais</span>
+      </div>
+      <div class="ch" style="height:240px"><canvas id="c-main" role="img" aria-label="Linha mostrando receita, lucro e custos de Atual ao Ano 5">Receita de R$864K a R$1,39M; lucro de R$508K a R$877K.</canvas></div>
+    </div>
+  </div>
+
+  <!-- PANEL: CUSTOS -->
+  <div class="panel" id="panel-custos">
+    <div class="g2">
+      <div class="card">
+        <div class="sec">Custos fixos mensais — R$ 7.900</div>
+        <div class="ch" style="height:200px"><canvas id="c-fixos" role="img" aria-label="Donut: custos fixos mensais por categoria">Aluguel R$5.000, Energia R$1.200, Marketing R$1.000, Sistema R$400, Internet R$300.</canvas></div>
+      </div>
+      <div class="card">
+        <div class="sec">Custos com pessoal — R$ 9.700</div>
+        <div class="ch" style="height:200px"><canvas id="c-pes" role="img" aria-label="Donut: custos de pessoal por cargo">2x Vendedor R$4.000, Gerente R$3.500, Caixa R$2.200.</canvas></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="sec">Detalhamento de todos os custos</div>
+      <div class="scroll-hint">← deslize para ver mais →</div>
+      <div class="tbl-wrap">
+        <table>
+          <tr><th>Categoria</th><th>Item</th><th class="num">Valor Mensal</th><th class="num">% Total</th><th>Tipo</th></tr>
+          <tr><td>Instalações</td><td>Aluguel do ponto comercial</td><td class="num">R$ 5.000</td><td class="num"><span class="badge b-r">28,4%</span></td><td>Fixo</td></tr>
+          <tr><td>Pessoal</td><td>2× Vendedor</td><td class="num">R$ 4.000</td><td class="num"><span class="badge b-r">22,7%</span></td><td>Fixo</td></tr>
+          <tr><td>Pessoal</td><td>1× Gerente</td><td class="num">R$ 3.500</td><td class="num"><span class="badge b-r">19,9%</span></td><td>Fixo</td></tr>
+          <tr><td>Pessoal</td><td>1× Caixa</td><td class="num">R$ 2.200</td><td class="num"><span class="badge b-y">12,5%</span></td><td>Fixo</td></tr>
+          <tr><td>Infraestrutura</td><td>Energia elétrica</td><td class="num">R$ 1.200</td><td class="num"><span class="badge b-y">6,8%</span></td><td>Fixo</td></tr>
+          <tr><td>Comercial</td><td>Marketing e divulgação</td><td class="num">R$ 1.000</td><td class="num"><span class="badge b-y">5,7%</span></td><td>Fixo</td></tr>
+          <tr><td>Tecnologia</td><td>Sistema de gestão</td><td class="num">R$ 400</td><td class="num"><span class="badge b-g">2,3%</span></td><td>Fixo</td></tr>
+          <tr><td>Infraestrutura</td><td>Internet e telefone</td><td class="num">R$ 300</td><td class="num"><span class="badge b-g">1,7%</span></td><td>Fixo</td></tr>
+          <tr style="background:rgba(232,57,14,.04)"><td colspan="2" style="font-weight:700;color:#E8390E">TOTAL MENSAL</td><td class="num" style="font-weight:700;color:#E8390E">R$ 17.600</td><td colspan="2" style="color:var(--tx3);font-size:11px">Markup base: custos variáveis 15% + lucro 30%</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANEL: PRODUTOS -->
+  <div class="panel" id="panel-produtos">
+    <div class="chips" id="chips">
+      <button class="chip on" onclick="filterProd('all',this)">Todos</button>
+      <button class="chip" onclick="filterProd('roupas',this)">Roupas</button>
+      <button class="chip" onclick="filterProd('calcados',this)">Calçados</button>
+      <button class="chip" onclick="filterProd('acessorios',this)">Acessórios</button>
+      <button class="chip" onclick="filterProd('equipamentos',this)">Equipamentos</button>
+    </div>
+    <div class="g2">
+      <div class="card">
+        <div class="sec">Custo vs preço de venda</div>
+        <div class="ch" style="height:210px"><canvas id="c-preco" role="img" aria-label="Barras agrupadas: custo e preço por produto">Roupas: custo R$80, preço R$145. Calçados: custo R$200, preço R$364. Acessórios: custo R$50, preço R$91. Equipamentos: custo R$300, preço R$545.</canvas></div>
+      </div>
+      <div class="card">
+        <div class="sec">Ponto de equilíbrio (unidades/mês)</div>
+        <div class="pe-grid" id="pe-grid"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="sec">Tabela completa — precificação e margens</div>
+      <div class="scroll-hint">← deslize para ver mais →</div>
+      <div class="tbl-wrap">
+        <table>
+          <tr><th>Produto</th><th class="num">Custo</th><th class="num">Preço Venda</th><th class="num">Markup</th><th class="num">MC (R$)</th><th class="num">MC (%)</th><th class="num">PE (un.)</th><th class="num">Receita PE</th></tr>
+          <tr class="prod-row" data-p="roupas"><td>Roupas Esportivas</td><td class="num">R$ 80,00</td><td class="num" style="color:#FF6B35;font-weight:600">R$ 145,45</td><td class="num">45,45%</td><td class="num" style="color:#27AE60;font-weight:600">R$ 123,63</td><td class="num">85%</td><td class="num" style="color:#F39C12;font-weight:600">142 un.</td><td class="num">R$ 20.654</td></tr>
+          <tr class="prod-row" data-p="calcados"><td>Calçados Esportivos</td><td class="num">R$ 200,00</td><td class="num" style="color:#FF6B35;font-weight:600">R$ 363,64</td><td class="num">45,45%</td><td class="num" style="color:#27AE60;font-weight:600">R$ 309,09</td><td class="num">85%</td><td class="num" style="color:#F39C12;font-weight:600">57 un.</td><td class="num">R$ 20.727</td></tr>
+          <tr class="prod-row" data-p="acessorios"><td>Acessórios Fitness</td><td class="num">R$ 50,00</td><td class="num" style="color:#FF6B35;font-weight:600">R$ 90,91</td><td class="num">45,45%</td><td class="num" style="color:#27AE60;font-weight:600">R$ 77,27</td><td class="num">85%</td><td class="num" style="color:#F39C12;font-weight:600">228 un.</td><td class="num">R$ 20.727</td></tr>
+          <tr class="prod-row" data-p="equipamentos"><td>Equipamentos Esp.</td><td class="num">R$ 300,00</td><td class="num" style="color:#FF6B35;font-weight:600">R$ 545,45</td><td class="num">45,45%</td><td class="num" style="color:#27AE60;font-weight:600">R$ 463,63</td><td class="num">85%</td><td class="num" style="color:#F39C12;font-weight:600">38 un.</td><td class="num">R$ 20.727</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANEL: PROJECAO -->
+  <div class="panel" id="panel-projecao">
+    <div class="card">
+      <div class="sec">Receita líquida vs lucro líquido — projeção 5 anos</div>
+      <div class="legend">
+        <span class="leg"><span class="leg-dot" style="background:#E8390E"></span>Receita Líquida</span>
+        <span class="leg"><span class="leg-dot" style="background:#27AE60"></span>Lucro Líquido</span>
+      </div>
+      <div class="ch" style="height:240px"><canvas id="c-proj" role="img" aria-label="Barras agrupadas: receita e lucro em 6 períodos">Receita cresce de R$864K para R$1,39M; lucro de R$508K a R$877K.</canvas></div>
+    </div>
+    <div class="g2">
+      <div class="card">
+        <div class="sec">Evolução do patrimônio líquido</div>
+        <div class="ch" style="height:180px"><canvas id="c-pl" role="img" aria-label="Linha de patrimônio líquido por ano">Cresce de R$916K para R$1,23M.</canvas></div>
+      </div>
+      <div class="card">
+        <div class="sec">Saldo de caixa projetado</div>
+        <div class="ch" style="height:180px"><canvas id="c-cx" role="img" aria-label="Linha de saldo de caixa por ano">Cresce de R$516K para R$691K.</canvas></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="sec">DRE consolidada — Atual + 5 anos</div>
+      <div class="scroll-hint">← deslize para ver mais →</div>
+      <div class="tbl-wrap">
+        <table>
+          <tr><th>Indicador</th><th class="num">Atual</th><th class="num">Ano 1</th><th class="num">Ano 2</th><th class="num">Ano 3</th><th class="num">Ano 4</th><th class="num">Ano 5</th></tr>
+          <tr><td>Receita Bruta</td><td class="num">960K</td><td class="num">1.056K</td><td class="num">1.162K</td><td class="num">1.278K</td><td class="num">1.406K</td><td class="num">1.546K</td></tr>
+          <tr><td style="color:#FF6B35">Receita Líquida</td><td class="num" style="color:#FF6B35">864K</td><td class="num" style="color:#FF6B35">950K</td><td class="num" style="color:#FF6B35">1.045K</td><td class="num" style="color:#FF6B35">1.150K</td><td class="num" style="color:#FF6B35">1.265K</td><td class="num" style="color:#FF6B35">1.391K</td></tr>
+          <tr><td>Custos + Despesas</td><td class="num">355K</td><td class="num">382K</td><td class="num">412K</td><td class="num">443K</td><td class="num">477K</td><td class="num">515K</td></tr>
+          <tr><td style="color:#27AE60;font-weight:600">Lucro Líquido</td><td class="num" style="color:#27AE60;font-weight:700">R$508.800</td><td class="num" style="color:#27AE60;font-weight:700">R$568.128</td><td class="num" style="color:#27AE60;font-weight:700">R$633.896</td><td class="num" style="color:#27AE60;font-weight:700">R$706.778</td><td class="num" style="color:#27AE60;font-weight:700">R$787.517</td><td class="num" style="color:#27AE60;font-weight:700">R$876.934</td></tr>
+          <tr><td style="color:#F39C12">Margem Líquida</td><td class="num" style="color:#F39C12">58,9%</td><td class="num" style="color:#F39C12">59,8%</td><td class="num" style="color:#F39C12">60,6%</td><td class="num" style="color:#F39C12">61,5%</td><td class="num" style="color:#F39C12">62,3%</td><td class="num" style="color:#F39C12">63,0%</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<footer class="footer">
+  <p>RUSH Comércio de Artigos Esportivos Ltda &nbsp;·&nbsp; Presidente Prudente – SP &nbsp;·&nbsp; Projeto Integrador II</p>
+</footer>
+
+<script>
+Chart.defaults.color='#666';
+Chart.defaults.borderColor='#242424';
+
+const R='#E8390E',R2='#FF6B35',G='#27AE60',Y='#F39C12',GR='#3A3A3A';
+const ANOS=['Atual','Ano 1','Ano 2','Ano 3','Ano 4','Ano 5'];
+
+function fmt(v){return'R$'+Math.round(v/1000)+'K'}
+const scaleOpts={grid:{color:'#1E1E1E'},ticks:{color:'#555',font:{size:10}}};
+
+function mkChart(id,cfg){
+  const el=document.getElementById(id);
+  if(!el||el._chart)return;
+  el._chart=new Chart(el,cfg);
+}
+
+const initFns={};
+let activePanel='overview';
+
+function show(id,btn){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
+  btn.classList.add('on');
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));
+  document.getElementById('panel-'+id).classList.add('on');
+  activePanel=id;
+  if(id==='custos')initCustos();
+  else if(id==='produtos')initProdutos();
+  else if(id==='projecao')initProjecao();
+}
+
+function filterProd(p,btn){
+  document.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));
+  btn.classList.add('on');
+  document.querySelectorAll('.prod-row').forEach(r=>{
+    r.style.display=(p==='all'||r.dataset.p===p)?'':'none';
+  });
+}
+
+/* ── OVERVIEW ── */
+function buildBars(){
+  const data=[
+    {l:'Aluguel',v:5000,c:R},
+    {l:'2× Vendedor',v:4000,c:R2},
+    {l:'Gerente',v:3500,c:'#FF8C5A'},
+    {l:'Caixa',v:2200,c:Y},
+    {l:'Energia',v:1200,c:'#D4AC0D'},
+    {l:'Marketing',v:1000,c:'#888'},
+    {l:'Sistema',v:400,c:'#555'},
+    {l:'Internet',v:300,c:'#444'},
+  ];
+  const tot=17600;
+  document.getElementById('bars-wrap').innerHTML=data.map(d=>`
+    <div class="bar-row">
+      <div class="bar-lbl">${d.l}</div>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:${(d.v/tot*100).toFixed(1)}%;background:${d.c}">
+          <span>R$${d.v.toLocaleString('pt-BR')}</span>
+        </div>
+      </div>
+      <div class="bar-pct">${Math.round(d.v/tot*100)}%</div>
+    </div>`).join('');
+}
+
+function buildPayback(){
+  const lm=508800/12;
+  const inv=500000;
+  let html='';
+  for(let m=1;m<=13;m++){
+    const acc=lm*m;
+    const pct=Math.min(acc/inv*100,100);
+    const done=acc>=inv;
+    const c=done?G:R;
+    html+=`<div class="pb-row">
+      <div class="pb-m">Mês ${m}</div>
+      <div class="pb-track"><div class="pb-fill" style="width:${pct.toFixed(1)}%;background:${c}"><span>${Math.round(pct)}%</span></div></div>
+      <div class="pb-val" style="color:${c}">R$${Math.round(acc/1000)}K</div>
+    </div>`;
+  }
+  html+=`<div class="alert-box">
+    <span class="ico">✓</span>
+    <div><div class="alert-ttl">Break-even: ~Mês 12</div><div class="alert-sub">Investimento de R$500K recuperado pelo lucro acumulado</div></div>
+  </div>`;
+  document.getElementById('pb-wrap').innerHTML=html;
+}
+
+function initOverview(){
+  buildBars();buildPayback();
+  mkChart('c-main',{type:'line',data:{labels:ANOS,datasets:[
+    {label:'Receita Líquida',data:[864000,950400,1045440,1149984,1264982,1391480],borderColor:R,backgroundColor:'rgba(232,57,14,.07)',tension:.4,fill:true,pointBackgroundColor:R,pointRadius:4,pointHoverRadius:6},
+    {label:'Lucro Líquido',data:[508800,568128,633896,706778,787517,876934],borderColor:G,backgroundColor:'rgba(39,174,96,.07)',tension:.4,fill:true,pointBackgroundColor:G,pointRadius:4,pointHoverRadius:6},
+    {label:'Custos Totais',data:[355200,382272,411544,443206,477465,514546],borderColor:'#444',backgroundColor:'transparent',tension:.4,borderDash:[5,4],pointBackgroundColor:'#444',pointRadius:3},
+  ]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{backgroundColor:'#1a1a1a',borderColor:'#333',borderWidth:1,titleColor:'#ccc',bodyColor:'#888',callbacks:{label:ctx=>' '+ctx.dataset.label+': '+fmt(ctx.raw)}}},scales:{y:{...scaleOpts,ticks:{...scaleOpts.ticks,callback:fmt}},x:{...scaleOpts}}}});
+}
+
+/* ── CUSTOS ── */
+function initCustos(){
+  if(document.getElementById('c-fixos')._chart)return;
+  const dOpts={responsive:true,maintainAspectRatio:false,cutout:'62%',plugins:{legend:{position:'right',labels:{color:'#666',font:{size:10},boxWidth:10,padding:8}},tooltip:{backgroundColor:'#1a1a1a',borderColor:'#333',borderWidth:1,titleColor:'#ccc',bodyColor:'#888'}}};
+  mkChart('c-fixos',{type:'doughnut',data:{labels:['Aluguel','Energia','Marketing','Sistema','Internet'],datasets:[{data:[5000,1200,1000,400,300],backgroundColor:[R,'#C0392B',R2,'#888','#555'],borderColor:'#0D0D0D',borderWidth:3}]},options:dOpts});
+  mkChart('c-pes',{type:'doughnut',data:{labels:['2× Vendedor','Gerente','Caixa'],datasets:[{data:[4000,3500,2200],backgroundColor:[R,R2,'#FF8C5A'],borderColor:'#0D0D0D',borderWidth:3}]},options:dOpts});
+}
+
+/* ── PRODUTOS ── */
+function initProdutos(){
+  if(document.getElementById('c-preco')._chart)return;
+  const prods=['Roupas','Calçados','Acessórios','Equipamentos'];
+  mkChart('c-preco',{type:'bar',data:{labels:prods,datasets:[
+    {label:'Custo',data:[80,200,50,300],backgroundColor:GR,borderRadius:4},
+    {label:'Preço Venda',data:[145.45,363.64,90.91,545.45],backgroundColor:R,borderRadius:4},
+  ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#666',font:{size:10},boxWidth:10}},tooltip:{backgroundColor:'#1a1a1a',borderColor:'#333',borderWidth:1,titleColor:'#ccc',bodyColor:'#888',callbacks:{label:ctx=>' '+ctx.dataset.label+': R$'+ctx.raw.toFixed(2)}}},scales:{y:{...scaleOpts,ticks:{...scaleOpts.ticks,callback:v=>'R$'+v}},x:{...scaleOpts,grid:{display:false}}}}});
+  buildPE();
+}
+
+function buildPE(){
+  const pe=[
+    {p:'Roupas',u:142,r:'R$ 20.654',c:R},
+    {p:'Calçados',u:57,r:'R$ 20.727',c:R2},
+    {p:'Acessórios',u:228,r:'R$ 20.727',c:Y},
+    {p:'Equipamentos',u:38,r:'R$ 20.727',c:G},
+  ];
+  document.getElementById('pe-grid').innerHTML=pe.map(d=>`
+    <div class="pe-card">
+      <div class="pe-prod">${d.p}</div>
+      <div class="pe-num" style="color:${d.c}">${d.u}</div>
+      <div class="pe-sub">unidades/mês</div>
+      <div class="pe-rec" style="color:${d.c}">${d.r}</div>
+    </div>`).join('');
+}
+
+/* ── PROJEÇÃO ── */
+function initProjecao(){
+  if(document.getElementById('c-proj')._chart)return;
+  const lo={responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{backgroundColor:'#1a1a1a',borderColor:'#333',borderWidth:1,titleColor:'#ccc',bodyColor:'#888',callbacks:{label:ctx=>' '+ctx.dataset.label+': '+fmt(ctx.raw)}}},scales:{y:{...scaleOpts,ticks:{...scaleOpts.ticks,callback:fmt}},x:{...scaleOpts}}};
+  mkChart('c-proj',{type:'bar',data:{labels:ANOS,datasets:[
+    {label:'Receita Líquida',data:[864000,950400,1045440,1149984,1264982,1391480],backgroundColor:R,borderRadius:5},
+    {label:'Lucro Líquido',data:[508800,568128,633896,706778,787517,876934],backgroundColor:G,borderRadius:5},
+  ]},options:{...lo,plugins:{...lo.plugins,legend:{labels:{color:'#666',font:{size:10},boxWidth:10}}}}});
+  mkChart('c-pl',{type:'line',data:{labels:ANOS,datasets:[{label:'Patrimônio Líquido',data:[916400,972584,1032232,1095562,1162796,1234177],borderColor:R2,backgroundColor:'rgba(255,107,53,.08)',tension:.4,fill:true,pointBackgroundColor:R2,pointRadius:4}]},options:{...lo,plugins:{...lo.plugins}}});
+  mkChart('c-cx',{type:'line',data:{labels:ANOS,datasets:[{label:'Saldo de Caixa',data:[516400,547384,580227,615041,651944,691061],borderColor:G,backgroundColor:'rgba(39,174,96,.08)',tension:.4,fill:true,pointBackgroundColor:G,pointRadius:4}]},options:{...lo,plugins:{...lo.plugins}}});
+}
+
+initOverview();
+</script>
+</body>
+</html>
